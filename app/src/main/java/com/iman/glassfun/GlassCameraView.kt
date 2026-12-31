@@ -1,6 +1,7 @@
 package com.iman.glassfun
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.view.Surface
 import androidx.camera.core.SurfaceRequest
@@ -11,6 +12,7 @@ import java.util.concurrent.Executor
 class GlassCameraView(context: Context) : GLSurfaceView(context) {
     private val pendingRequests = mutableListOf<Pair<SurfaceRequest, Executor>>()
     private var cameraTexture: SurfaceTexture? = null
+    @Volatile private var previewTransformListener: ((Matrix, Int, Int) -> Unit)? = null
     private val gpuRenderer = GlassGpuRenderer(::onCameraTextureReady) { requestRender() }
 
     init {
@@ -38,11 +40,16 @@ class GlassCameraView(context: Context) : GLSurfaceView(context) {
         }
     }
 
+    fun setPreviewTransformListener(listener: ((Matrix, Int, Int) -> Unit)?) {
+        previewTransformListener = listener
+    }
+
     private fun provideSurfaceNow(request: SurfaceRequest, executor: Executor, texture: SurfaceTexture) {
         texture.setDefaultBufferSize(request.resolution.width, request.resolution.height)
         request.setTransformationInfoListener(executor) { info ->
             val resolution = request.resolution
             val crop = info.cropRect
+            previewTransformListener?.invoke(Matrix(info.sensorToBufferTransform), resolution.width, resolution.height)
             gpuRenderer.updateCameraTransform(
                 left = crop.left.toFloat() / resolution.width,
                 top = 1f - crop.bottom.toFloat() / resolution.height,
