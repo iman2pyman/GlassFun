@@ -47,7 +47,8 @@ class GlassGpuRenderer(
 
             void main() {
                 vec2 uv = vTexCoord;
-                vec2 delta = uv - uFaceCenter;
+                vec2 faceCenter = (uTextureMatrix * vec4(uFaceCenter, 0.0, 1.0)).xy;
+                vec2 delta = uv - faceCenter;
                 float distanceFromFace = length(delta);
                 float influence = max(0.0, 1.0 - distanceFromFace / max(uRadius, 0.001));
                 influence = influence * influence * uIntensity;
@@ -67,11 +68,11 @@ class GlassGpuRenderer(
                 else if (uEffect == 12) radial = -0.52;
 
                 float scale = 1.0 + radial * influence;
-                vec2 warped = uFaceCenter + delta * scale;
+                vec2 warped = faceCenter + delta * scale;
 
-                if (uEffect == 5) warped.y = uFaceCenter.y + delta.y * (1.0 + 0.45 * influence);
+                if (uEffect == 5) warped.y = faceCenter.y + delta.y * (1.0 + 0.45 * influence);
                 if (uEffect == 8) warped.y = uFaceCenter.y + delta.y * (1.0 - 0.38 * influence);
-                if (uEffect == 4) warped.x = uFaceCenter.x + delta.x * (1.0 + 0.55 * influence);
+                if (uEffect == 4) warped.x = faceCenter.x + delta.x * (1.0 + 0.55 * influence);
 
                 if (uEffect == 10 || uEffect == 12) {
                     float wave = sin(uv.y * 34.0 + uv.x * 12.0) * 0.018 * influence;
