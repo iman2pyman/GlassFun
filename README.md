@@ -9,8 +9,8 @@ Android app for playful glass-bottom optical distortions and funny face effects.
 - Gallery photo import, live camera preview, and front/back camera switching.
 - Adjustable effect intensity and background-thread bitmap rendering.
 - Bundled ML Kit face detection with face, eye, nose, lip, and cheek contour extraction for photo effects.
-- CameraX ImageAnalysis now runs a lightweight ML Kit face-presence detector on live frames.
-- Live analysis uses FAST mode, KEEP_ONLY_LATEST backpressure, a dedicated executor, and lifecycle cleanup.
+- CameraX ImageAnalysis now extracts live face bounds plus eye, nose, lip, and cheek contours with ML Kit FAST mode.
+- Live analysis uses a 480×360 target, FAST mode, KEEP_ONLY_LATEST backpressure, a dedicated executor, and lifecycle cleanup.
 - Camera preview displays a live face-detection indicator.
 
 ## Development constraints
@@ -27,4 +27,4 @@ Android app for playful glass-bottom optical distortions and funny face effects.
 
 ## Technical direction
 
-The bundled ML Kit detector supports offline use after installation. Photo effects currently use CPU bitmap warping; the live camera stage currently detects face presence only. GPU rendering and live geometry-driven distortion remain future work.
+The bundled ML Kit detector supports offline use after installation. Photo effects currently use CPU bitmap warping. Live facial geometry is now available to the preview state; GPU rendering and geometry-driven distortion are the next milestone.
