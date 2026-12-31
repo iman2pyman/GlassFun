@@ -30,13 +30,21 @@ class GlassGpuRenderer(
             uniform mat4 uTextureMatrix;
             uniform vec4 uCropRect;
             uniform float uMirrorX;
+            uniform int uRotation;
             varying vec2 vTexCoord;
+            vec2 orientUv(vec2 localUv) {
+                vec2 p = localUv;
+                if (uRotation == 90) p = vec2(localUv.y, 1.0 - localUv.x);
+                else if (uRotation == 180) p = vec2(1.0 - localUv.x, 1.0 - localUv.y);
+                else if (uRotation == 270) p = vec2(1.0 - localUv.y, localUv.x);
+                p.x = mix(p.x, 1.0 - p.x, uMirrorX);
+                return p;
+            }
             void main() {
                 gl_Position = aPosition;
-                vec2 cropped = uCropRect.xy + aTexCoord * uCropRect.zw;
-                vec2 transformed = (uTextureMatrix * vec4(cropped, 0.0, 1.0)).xy;
-                transformed.x = mix(transformed.x, 1.0 - transformed.x, uMirrorX);
-                vTexCoord = transformed;
+                vec2 oriented = orientUv(aTexCoord);
+                vec2 cropped = uCropRect.xy + oriented * uCropRect.zw;
+                vTexCoord = (uTextureMatrix * vec4(cropped, 0.0, 1.0)).xy;
             }
         """
 
@@ -47,17 +55,27 @@ class GlassGpuRenderer(
             uniform mat4 uTextureMatrix;
             uniform vec4 uCropRect;
             uniform float uMirrorX;
+            uniform int uRotation;
             uniform vec2 uFaceCenter;
             uniform float uRadius;
             uniform float uIntensity;
             uniform int uEffect;
             varying vec2 vTexCoord;
 
+            vec2 orientUv(vec2 localUv) {
+                vec2 p = localUv;
+                if (uRotation == 90) p = vec2(localUv.y, 1.0 - localUv.x);
+                else if (uRotation == 180) p = vec2(1.0 - localUv.x, 1.0 - localUv.y);
+                else if (uRotation == 270) p = vec2(1.0 - localUv.y, localUv.x);
+                p.x = mix(p.x, 1.0 - p.x, uMirrorX);
+                return p;
+            }
             void main() {
                 vec2 uv = vTexCoord;
-                vec2 normalizedCenter = (uFaceCenter - uCropRect.xy) / max(uCropRect.zw, vec2(0.001));
-                vec2 faceCenter = (uTextureMatrix * vec4(normalizedCenter, 0.0, 1.0)).xy;
-                faceCenter.x = mix(faceCenter.x, 1.0 - faceCenter.x, uMirrorX);
+                vec2 localCenter = (uFaceCenter - uCropRect.xy) / max(uCropRect.zw, vec2(0.001));
+                vec2 orientedCenter = orientUv(localCenter);
+                vec2 bufferCenter = uCropRect.xy + orientedCenter * uCropRect.zw;
+                vec2 faceCenter = (uTextureMatrix * vec4(bufferCenter, 0.0, 1.0)).xy;
                 vec2 delta = uv - faceCenter;
                 float distanceFromFace = length(delta);
                 float influence = max(0.0, 1.0 - distanceFromFace / max(uRadius, 0.001));
@@ -116,6 +134,7 @@ class GlassGpuRenderer(
     @Volatile private var cropWidth = 1f
     @Volatile private var cropHeight = 1f
     @Volatile private var mirrorX = false
+    @Volatile private var rotationDegrees = 0
 
     private var program = 0
     private var cameraTextureId = 0
@@ -133,9 +152,10 @@ class GlassGpuRenderer(
         faceRadius = radius.coerceIn(0.05f, 0.8f)
     }
 
-    fun updateCameraTransform(left: Float, top: Float, width: Float, height: Float, mirrored: Boolean) {
+    fun updateCameraTransform(left: Float, top: Float, width: Float, height: Float, mirrored: Boolean, rotation: Int) {
         cropLeft = left.coerceIn(0f, 1f)
         cropTop = top.coerceIn(0f, 1f)
+        rotationDegrees = ((rotation % 360 + 360) % 360 / 90) * 90
         cropWidth = width.coerceIn(0.001f, 1f - cropLeft)
         cropHeight = height.coerceIn(0.001f, 1f - cropTop)
         mirrorX = mirrored
@@ -180,6 +200,7 @@ class GlassGpuRenderer(
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTextureMatrix"), 1, false, textureMatrix, 0)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uCropRect"), cropLeft, cropTop, cropWidth, cropHeight)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uMirrorX"), if (mirrorX) 1f else 0f)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uRotation"), rotationDegrees)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uCameraTexture"), 0)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uFaceCenter"), faceX, faceY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uRadius"), faceRadius)
