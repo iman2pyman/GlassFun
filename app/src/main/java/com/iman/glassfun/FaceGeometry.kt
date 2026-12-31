@@ -5,7 +5,15 @@ import android.graphics.RectF
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceContour
 
-data class FaceGeometry(val bounds: RectF, val contours: Map<Int, List<PointF>>) {
+data class GpuFaceFocus(val centerX: Float, val centerY: Float, val radius: Float)
+
+data class FaceGeometry(
+    val bounds: RectF,
+    val contours: Map<Int, List<PointF>>,
+    val frameWidth: Int = 0,
+    val frameHeight: Int = 0,
+    val rotationDegrees: Int = 0
+) {
     fun focusPoint(effect: String): PointF? {
         val types = when (effect) {
             "چشم فضایی", "چشم‌ماهی" -> listOf(FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE)
@@ -19,8 +27,32 @@ data class FaceGeometry(val bounds: RectF, val contours: Map<Int, List<PointF>>)
         return PointF(points.map { it.x }.average().toFloat(), points.map { it.y }.average().toFloat())
     }
 
+    /** Converts ML Kit's rotation-corrected coordinates into the unrotated camera-buffer UV space. */
+    fun toGpuFocus(effect: String): GpuFaceFocus? {
+        if (frameWidth <= 0 || frameHeight <= 0) return null
+        val rotated = rotationDegrees % 180 != 0
+        val displayWidth = if (rotated) frameHeight.toFloat() else frameWidth.toFloat()
+        val displayHeight = if (rotated) frameWidth.toFloat() else frameHeight.toFloat()
+        val point = focusPoint(effect) ?: PointF(bounds.centerX(), bounds.centerY())
+        val nx = (point.x / displayWidth).coerceIn(0f, 1f)
+        val ny = (point.y / displayHeight).coerceIn(0f, 1f)
+        val raw = when ((rotationDegrees % 360 + 360) % 360) {
+            90 -> PointF(ny, 1f - nx)
+            180 -> PointF(1f - nx, 1f - ny)
+            270 -> PointF(1f - ny, nx)
+            else -> PointF(nx, ny)
+        }
+        val radius = (maxOf(bounds.width() / displayWidth, bounds.height() / displayHeight) * 0.62f).coerceIn(0.08f, 0.8f)
+        return GpuFaceFocus(raw.x, 1f - raw.y, radius)
+    }
+
     companion object {
-        fun from(face: Face): FaceGeometry {
+        fun from(
+            face: Face,
+            imageWidth: Int = maxOf(1, face.boundingBox.right),
+            imageHeight: Int = maxOf(1, face.boundingBox.bottom),
+            rotationDegrees: Int = 0
+        ): FaceGeometry {
             val types = listOf(
                 FaceContour.FACE, FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE,
                 FaceContour.NOSE_BRIDGE, FaceContour.NOSE_BOTTOM,
@@ -32,7 +64,7 @@ data class FaceGeometry(val bounds: RectF, val contours: Map<Int, List<PointF>>)
                     type to points.map { PointF(it.x, it.y) }
                 }
             }.toMap()
-            return FaceGeometry(RectF(face.boundingBox), contours)
+            return FaceGeometry(RectF(face.boundingBox), contours, imageWidth, imageHeight, rotationDegrees)
         }
     }
 }
