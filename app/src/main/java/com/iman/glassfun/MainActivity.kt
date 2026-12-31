@@ -92,7 +92,7 @@ private fun GlassFunScreen() {
     var intensity by remember { mutableFloatStateOf(0.68f) }
     var processing by remember { mutableStateOf(false) }
     var faceStatus by remember { mutableStateOf("برای افکت دقیق‌تر، چهره را داخل کادر قرار بده") }
-    var liveFaceDetected by remember { mutableStateOf(false) }
+    var liveFaceGeometry by remember { mutableStateOf<FaceGeometry?>(null) }
     val faceDetector = remember(context) { FaceDetectionEngine(context) }
     DisposableEffect(faceDetector) { onDispose { faceDetector.close() } }
     var useFrontCamera by remember { mutableStateOf(true) }
@@ -113,7 +113,7 @@ private fun GlassFunScreen() {
         Surface(Modifier.fillMaxSize(), color = Canvas) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
-                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceDetected)
+                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceGeometry != null)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile(Modifier.weight(1f), "دوربین زنده", "شروع بازی", Color(0xFF8057F5), "📸", { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) })
                     ActionTile(Modifier.weight(1f), "انتخاب عکس", "از گالری", Pink, "🖼️", { galleryLauncher.launch("image/*") })
@@ -348,7 +348,7 @@ private fun CameraPreview(
 
     DisposableEffect(previewView, lifecycleOwner, useFrontCamera) {
         val executor = Executors.newSingleThreadExecutor()
-        val analyzer = LiveFaceAnalyzer(onFaceDetected)
+        val analyzer = LiveFaceAnalyzer(onFaceGeometry)
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         var previewUseCase: Preview? = null
@@ -375,7 +375,7 @@ private fun CameraPreview(
                     provider = cameraProvider
                     previewUseCase = preview
                     analysisUseCase = analysis
-                }.onFailure { onFaceDetected(false) }
+                }.onFailure { onFaceGeometry(null) }
             }
         }, ContextCompat.getMainExecutor(context))
 
