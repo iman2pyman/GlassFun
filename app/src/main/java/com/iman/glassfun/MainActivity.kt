@@ -382,9 +382,7 @@ private fun CameraPreview(
         onDispose {
             disposed = true
             analysisUseCase?.clearAnalyzer()
-            if (previewUseCase != null && analysisUseCase != null) {
-                provider?.unbind(previewUseCase, analysisUseCase)
-            }
+            provider?.unbindAll()
             analyzer.close()
             executor.shutdown()
             onFaceDetected(false)
