@@ -8,15 +8,15 @@ import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Low-cost live face presence analysis for CameraX frames. */
-class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAnalysis.Analyzer, AutoCloseable {
+/** Extracts lightweight live facial geometry for the GPU preview stage. */
+class LiveFaceAnalyzer(private val onFaceGeometry: (FaceGeometry?) -> Unit) : ImageAnalysis.Analyzer, AutoCloseable {
     private val processing = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
     private val detector: FaceDetector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
             .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
-            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_NONE)
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
             .setMinFaceSize(0.08f)
             .build()
@@ -30,8 +30,15 @@ class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAna
         }
         try {
             detector.process(InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees))
-                .addOnSuccessListener { faces -> if (!closed.get()) onFaceDetected(faces.isNotEmpty()) }
-                .addOnFailureListener { if (!closed.get()) onFaceDetected(false) }
+                .addOnSuccessListener { faces ->
+                    if (!closed.get()) {
+                        val geometry = faces.maxByOrNull {
+                            it.boundingBox.width() * it.boundingBox.height()
+                        }?.let(FaceGeometry::from)
+                        onFaceGeometry(geometry)
+                    }
+                }
+                .addOnFailureListener { if (!closed.get()) onFaceGeometry(null) }
                 .addOnCompleteListener {
                     processing.set(false)
                     imageProxy.close()
@@ -39,7 +46,7 @@ class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAna
         } catch (_: Exception) {
             processing.set(false)
             imageProxy.close()
-            onFaceDetected(false)
+            if (!closed.get()) onFaceGeometry(null)
         }
     }
 
