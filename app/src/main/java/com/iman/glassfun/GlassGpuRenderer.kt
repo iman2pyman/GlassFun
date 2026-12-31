@@ -34,9 +34,9 @@ class GlassGpuRenderer(
             varying vec2 vTexCoord;
             vec2 orientUv(vec2 localUv) {
                 vec2 p = localUv;
-                if (uRotation == 90) p = vec2(localUv.y, 1.0 - localUv.x);
+                if (uRotation == 90) p = vec2(1.0 - localUv.y, localUv.x);
                 else if (uRotation == 180) p = vec2(1.0 - localUv.x, 1.0 - localUv.y);
-                else if (uRotation == 270) p = vec2(1.0 - localUv.y, localUv.x);
+                else if (uRotation == 270) p = vec2(localUv.y, 1.0 - localUv.x);
                 p.x = mix(p.x, 1.0 - p.x, uMirrorX);
                 return p;
             }
@@ -64,9 +64,9 @@ class GlassGpuRenderer(
 
             vec2 orientUv(vec2 localUv) {
                 vec2 p = localUv;
-                if (uRotation == 90) p = vec2(localUv.y, 1.0 - localUv.x);
+                if (uRotation == 90) p = vec2(1.0 - localUv.y, localUv.x);
                 else if (uRotation == 180) p = vec2(1.0 - localUv.x, 1.0 - localUv.y);
-                else if (uRotation == 270) p = vec2(1.0 - localUv.y, localUv.x);
+                else if (uRotation == 270) p = vec2(localUv.y, 1.0 - localUv.x);
                 p.x = mix(p.x, 1.0 - p.x, uMirrorX);
                 return p;
             }
