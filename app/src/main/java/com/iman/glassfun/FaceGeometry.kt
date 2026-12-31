@@ -1,5 +1,6 @@
 package com.iman.glassfun
 
+import android.graphics.Matrix
 import android.graphics.PointF
 import android.graphics.RectF
 import com.google.mlkit.vision.face.Face
@@ -12,7 +13,10 @@ data class FaceGeometry(
     val contours: Map<Int, List<PointF>>,
     val frameWidth: Int = 0,
     val frameHeight: Int = 0,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val analysisToPreview: Matrix? = null,
+    val previewWidth: Int = 0,
+    val previewHeight: Int = 0
 ) {
     fun focusPoint(effect: String): PointF? {
         val types = when (effect) {
@@ -43,6 +47,17 @@ data class FaceGeometry(
             else -> PointF(nx, ny)
         }
         val radius = (maxOf(bounds.width() / displayWidth, bounds.height() / displayHeight) * 0.62f).coerceIn(0.08f, 0.8f)
+        val previewPoint = PointF(raw.x * frameWidth, raw.y * frameHeight)
+        val mapped = analysisToPreview
+        if (mapped != null && previewWidth > 0 && previewHeight > 0) {
+            val coordinates = floatArrayOf(previewPoint.x, previewPoint.y)
+            mapped.mapPoints(coordinates)
+            return GpuFaceFocus(
+                (coordinates[0] / previewWidth).coerceIn(0f, 1f),
+                1f - (coordinates[1] / previewHeight).coerceIn(0f, 1f),
+                radius
+            )
+        }
         return GpuFaceFocus(raw.x, 1f - raw.y, radius)
     }
 
@@ -51,7 +66,10 @@ data class FaceGeometry(
             face: Face,
             imageWidth: Int = maxOf(1, face.boundingBox.right),
             imageHeight: Int = maxOf(1, face.boundingBox.bottom),
-            rotationDegrees: Int = 0
+            rotationDegrees: Int = 0,
+            analysisToPreview: Matrix? = null,
+            previewWidth: Int = 0,
+            previewHeight: Int = 0
         ): FaceGeometry {
             val types = listOf(
                 FaceContour.FACE, FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE,
@@ -64,7 +82,7 @@ data class FaceGeometry(
                     type to points.map { PointF(it.x, it.y) }
                 }
             }.toMap()
-            return FaceGeometry(RectF(face.boundingBox), contours, imageWidth, imageHeight, rotationDegrees)
+            return FaceGeometry(RectF(face.boundingBox), contours, imageWidth, imageHeight, rotationDegrees, analysisToPreview, previewWidth, previewHeight)
         }
     }
 }
