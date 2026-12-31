@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * Coordinates are normalized to the source bitmap dimensions.
  */
 object GlassEffectRenderer {
-    fun render(source: Bitmap, effect: String, intensity: Float, faceBounds: RectF? = null): Bitmap {
+    fun render(source: Bitmap, effect: String, intensity: Float, faceBounds: RectF? = null, faceGeometry: FaceGeometry? = null): Bitmap {
         if (effect == "طبیعی" || intensity <= 0f) return source.copy(Bitmap.Config.ARGB_8888, true)
 
         val input = source.copy(Bitmap.Config.ARGB_8888, false)
@@ -72,13 +72,16 @@ object GlassEffectRenderer {
                         val focusX = if (effect == "گونه بادکنکی") {
                             if (x < cx) -(face?.width() ?: width.toFloat()) * 0.16f else (face?.width() ?: width.toFloat()) * 0.16f
                         } else 0f
-                        val fx = x - (cx + focusX)
-                        val fy = y - (cy + focusY)
+                        val featureFocus = faceGeometry?.focusPoint(effect)
+                        val targetX = featureFocus?.x ?: (cx + focusX)
+                        val targetY = featureFocus?.y ?: (cy + focusY)
+                        val fx = x - targetX
+                        val fy = y - targetY
                         val fr = sqrt((fx * fx + fy * fy).toDouble()).toFloat() / radius
                         val influence = max(0f, 1f - fr) * amount
                         val scale = 1f + radial * influence
-                        sx = cx + fx * scale
-                        sy = cy + fy * scale
+                        sx = targetX + fx * scale
+                        sy = targetY + fy * scale
 
                         if (effect == "صورت دراز") sy = cy + (y - cy) * (1f + 0.45f * influence)
                         if (effect == "صورت فشرده") sy = cy + (y - cy) * (1f - 0.38f * influence)
