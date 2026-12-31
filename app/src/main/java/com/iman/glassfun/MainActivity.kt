@@ -274,6 +274,20 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
                 Surface(Modifier.align(Alignment.TopEnd).padding(10.dp), color = Color.Black.copy(alpha = 0.48f), shape = RoundedCornerShape(20.dp)) {
                     TextButton(onClick = onBackToCamera) { Text("✕ بستن عکس", color = Color.White, fontSize = 11.sp) }
                 }
+            } else if (cameraGranted) {
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    color = Color.Black.copy(alpha = 0.58f),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        if (liveFaceDetected) "✓ چهره شناسایی شد" else "در حال شناسایی چهره...",
+                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
             Text("🥳", Modifier.align(Alignment.BottomStart).padding(12.dp), fontSize = 27.sp)
             Text("✨", Modifier.align(Alignment.TopStart).padding(12.dp), fontSize = 24.sp)
