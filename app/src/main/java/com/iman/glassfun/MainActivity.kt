@@ -353,6 +353,9 @@ private fun CameraPreview(
     DisposableEffect(cameraView, lifecycleOwner, useFrontCamera) {
         val executor = Executors.newSingleThreadExecutor()
         val analyzer = LiveFaceAnalyzer(onFaceGeometry)
+        cameraView.setPreviewTransformListener { matrix, width, height ->
+            analyzer.updatePreviewTransform(matrix, width, height)
+        }
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         var analysisUseCase: ImageAnalysis? = null
@@ -390,6 +393,7 @@ private fun CameraPreview(
             disposed = true
             analysisUseCase?.clearAnalyzer()
             provider?.unbindAll()
+            cameraView.setPreviewTransformListener(null)
             cameraView.releaseCameraSurface()
             cameraView.onPause()
             analyzer.close()
