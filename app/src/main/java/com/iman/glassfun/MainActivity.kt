@@ -348,7 +348,7 @@ private fun CameraPreview(
         cameraView.updateEffect(effectCode, intensity)
     }
 
-    DisposableEffect(previewView, lifecycleOwner, useFrontCamera) {
+    DisposableEffect(cameraView, lifecycleOwner, useFrontCamera) {
         val executor = Executors.newSingleThreadExecutor()
         val analyzer = LiveFaceAnalyzer(onFaceGeometry)
         val future = ProcessCameraProvider.getInstance(context)
