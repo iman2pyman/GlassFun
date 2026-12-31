@@ -27,6 +27,7 @@ object GlassEffectRenderer {
         val cy = face?.centerY() ?: height * 0.48f
         val radius = face?.let { min(it.width(), it.height()) * 0.58f } ?: (min(width, height) * 0.34f)
         val amount = intensity.coerceIn(0f, 1f)
+        val featureFocus = faceGeometry?.focusPoint(effect)
 
         for (y in 0 until height) {
             for (x in 0 until width) {
@@ -40,8 +41,7 @@ object GlassEffectRenderer {
                     "چشم فضایی", "بینی غول‌آسا", "گونه بادکنکی", "دهان عریض",
                     "صورت دراز", "پیشانی غول‌آسا", "چشم‌ماهی", "صورت فشرده",
                     "عدسی محدب", "شیشه موج‌دار", "تصویر دوتایی", "ترکیب ته استکان" -> {
-                        val local = max(0f, 1f - r2)
-                        val radial = when (effect) {
+                                                val radial = when (effect) {
                             "چشم فضایی" -> -0.42f
                             "بینی غول‌آسا" -> -0.62f
                             "گونه بادکنکی" -> -0.48f
@@ -72,7 +72,6 @@ object GlassEffectRenderer {
                         val focusX = if (effect == "گونه بادکنکی") {
                             if (x < cx) -(face?.width() ?: width.toFloat()) * 0.16f else (face?.width() ?: width.toFloat()) * 0.16f
                         } else 0f
-                        val featureFocus = faceGeometry?.focusPoint(effect)
                         val targetX = featureFocus?.x ?: (cx + focusX)
                         val targetY = featureFocus?.y ?: (cy + focusY)
                         val fx = x - targetX
