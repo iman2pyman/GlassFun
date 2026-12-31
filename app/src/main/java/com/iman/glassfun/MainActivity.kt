@@ -89,6 +89,9 @@ private fun GlassFunScreen() {
     var originalPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var intensity by remember { mutableFloatStateOf(0.68f) }
     var processing by remember { mutableStateOf(false) }
+    var faceStatus by remember { mutableStateOf("برای افکت دقیق‌تر، چهره را داخل کادر قرار بده") }
+    val faceDetector = remember(context) { FaceDetectionEngine(context) }
+    DisposableEffect(faceDetector) { onDispose { faceDetector.close() } }
     var useFrontCamera by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
@@ -162,11 +165,30 @@ private fun GlassFunScreen() {
                     onClick = {
                         val source = originalPhoto ?: return@Button
                         processing = true
-                        scope.launch {
-                            val rendered = withContext(Dispatchers.Default) { GlassEffectRenderer.render(source, selectedEffect.name, intensity) }
-                            photo = rendered
-                            processing = false
-                        }
+                        faceStatus = "در حال شناسایی چهره و پردازش تصویر..."
+                        faceDetector.detectLargestFace(
+                            source,
+                            onResult = { faceBounds ->
+                                scope.launch {
+                                    val rendered = withContext(Dispatchers.Default) {
+                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity, faceBounds)
+                                    }
+                                    photo = rendered
+                                    faceStatus = if (faceBounds != null) "چهره شناسایی شد؛ افکت با توجه به محدوده صورت تنظیم شد ✓" else "چهره‌ای پیدا نشد؛ افکت شیشه‌ای عمومی اعمال شد"
+                                    processing = false
+                                }
+                            },
+                            onError = {
+                                scope.launch {
+                                    val rendered = withContext(Dispatchers.Default) {
+                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity)
+                                    }
+                                    photo = rendered
+                                    faceStatus = "تشخیص چهره در دسترس نبود؛ افکت عمومی اعمال شد"
+                                    processing = false
+                                }
+                            }
+                        )
                     },
                     enabled = originalPhoto != null && !processing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(58.dp).shadow(8.dp, RoundedCornerShape(20.dp)),
@@ -177,6 +199,7 @@ private fun GlassFunScreen() {
                     Spacer(Modifier.width(9.dp))
                     Text(if (processing) "دارم جادو می‌کنم..." else "✨ اعمال افکت روی عکس ✨", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 }
+                Text(faceStatus, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF77718E), fontSize = 10.sp)
                 OutlinedButton(onClick = { photo = originalPhoto }, enabled = originalPhoto != null && !processing, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).height(48.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Purple.copy(alpha = 0.35f))) {
                     Icon(Icons.Default.Refresh, null, tint = Purple)
                     Spacer(Modifier.width(8.dp))
