@@ -26,7 +26,7 @@ class FaceDetectionEngine(context: Context) : AutoCloseable {
     fun detectLargestFace(bitmap: Bitmap, onResult: (FaceGeometry?) -> Unit, onError: (Exception) -> Unit = {}) {
         detector.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { faces ->
-                onResult(faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.let(FaceGeometry::from))
+                onResult(faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.let { FaceGeometry.from(it) })
             }
             .addOnFailureListener { error -> onError(error) }
     }
