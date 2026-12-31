@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Low-cost live face presence analysis for CameraX frames. */
 class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAnalysis.Analyzer, AutoCloseable {
     private val processing = AtomicBoolean(false)
+    private val closed = AtomicBoolean(false)
     private val detector: FaceDetector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
@@ -29,8 +30,8 @@ class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAna
         }
         try {
             detector.process(InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees))
-                .addOnSuccessListener { faces -> onFaceDetected(faces.isNotEmpty()) }
-                .addOnFailureListener { onFaceDetected(false) }
+                .addOnSuccessListener { faces -> if (!closed.get()) onFaceDetected(faces.isNotEmpty()) }
+                .addOnFailureListener { if (!closed.get()) onFaceDetected(false) }
                 .addOnCompleteListener {
                     processing.set(false)
                     imageProxy.close()
@@ -42,5 +43,8 @@ class LiveFaceAnalyzer(private val onFaceDetected: (Boolean) -> Unit) : ImageAna
         }
     }
 
-    override fun close() = detector.close()
+    override fun close() {
+        closed.set(true)
+        detector.close()
+    }
 }
