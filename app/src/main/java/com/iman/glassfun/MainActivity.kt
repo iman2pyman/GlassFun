@@ -1,0 +1,144 @@
+package com.iman.glassfun
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+
+private val Ink = Color(0xFF172033)
+private val Accent = Color(0xFF7C5CFC)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { GlassFunScreen() }
+    }
+}
+
+@Composable
+private fun GlassFunScreen() {
+    val context = LocalContext.current
+    var cameraGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var selectedEffect by remember { mutableStateOf("طبیعی") }
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    val effects = listOf("طبیعی", "چشم فضایی", "بینی غول‌آسا", "گونه بادکنکی", "دهان عریض", "چشم‌ماهی", "صورت فشرده", "شیشه موج‌دار")
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        photo = uri?.let { runCatching {
+            context.contentResolver.openInputStream(it)?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)
+            }
+        }.getOrNull() }
+    }
+
+    MaterialTheme {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFFF4F6FB)) {
+            Column(Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("GlassFun", fontSize = 30.sp, color = Ink)
+                Text("دنیای افکت‌های بامزه و عجیب", color = Color.Gray)
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    Modifier.fillMaxWidth().weight(1f).background(Color(0xFF20283A), RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (photo != null) {
+                        Image(photo!!.asImageBitmap(), contentDescription = "تصویر انتخاب‌شده", modifier = Modifier.fillMaxSize())
+                    } else if (cameraGranted) {
+                        CameraPreview(Modifier.fillMaxSize())
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("برای شروع، دسترسی دوربین را فعال کن", color = Color.White)
+                            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                                Text("فعال‌سازی دوربین")
+                            }
+                        }
+                    }
+                    if (photo != null) {
+                        TextButton(
+                            onClick = { photo = null },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        ) { Text("بازگشت به دوربین", color = Color.White) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("انتخاب افکت", color = Ink, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    effects.forEach { effect ->
+                        FilterChip(
+                            selected = selectedEffect == effect,
+                            onClick = { selectedEffect = effect },
+                            label = { Text(effect) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { galleryLauncher.launch("image/*") },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                    ) { Text("انتخاب از گالری") }
+                    OutlinedButton(
+                        onClick = { photo = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("دوربین زنده") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("افکت انتخاب‌شده: $selectedEffect", color = Color.Gray, fontSize = 13.sp)
+                Text("نسخه آزمایشی 0.1.0", color = Color.Gray, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPreview(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    AndroidView(
+        modifier = modifier,
+        factory = { viewContext ->
+            PreviewView(viewContext).also { previewView ->
+                val cameraProviderFuture = ProcessCameraProvider.getInstance(viewContext)
+                cameraProviderFuture.addListener({
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                    try {
+                        cameraProvider.unbindAll()
+                        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview)
+                    } catch (_: Exception) {
+                        runCatching { cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview) }
+                    }
+                }, ContextCompat.getMainExecutor(viewContext))
+            }
+        }
+    )
+}
