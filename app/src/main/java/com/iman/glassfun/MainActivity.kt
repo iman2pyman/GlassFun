@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -46,6 +47,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 
 private val Purple = Color(0xFF8057F5)
 private val Pink = Color(0xFFFF5FA2)
@@ -90,6 +92,7 @@ private fun GlassFunScreen() {
     var intensity by remember { mutableFloatStateOf(0.68f) }
     var processing by remember { mutableStateOf(false) }
     var faceStatus by remember { mutableStateOf("برای افکت دقیق‌تر، چهره را داخل کادر قرار بده") }
+    var liveFaceDetected by remember { mutableStateOf(false) }
     val faceDetector = remember(context) { FaceDetectionEngine(context) }
     DisposableEffect(faceDetector) { onDispose { faceDetector.close() } }
     var useFrontCamera by remember { mutableStateOf(true) }
@@ -110,7 +113,7 @@ private fun GlassFunScreen() {
         Surface(Modifier.fillMaxSize(), color = Canvas) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
-                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera)
+                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceDetected)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile(Modifier.weight(1f), "دوربین زنده", "شروع بازی", Color(0xFF8057F5), "📸", { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) })
                     ActionTile(Modifier.weight(1f), "انتخاب عکس", "از گالری", Pink, "🖼️", { galleryLauncher.launch("image/*") })
@@ -241,7 +244,7 @@ private fun Header() {
 }
 
 @Composable
-private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean) {
+private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, liveFaceDetected: Boolean) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("🎬", fontSize = 19.sp)
@@ -257,7 +260,7 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
             if (photo != null) {
                 Image(photo.asImageBitmap(), contentDescription = "عکس انتخاب‌شده", modifier = Modifier.fillMaxSize())
             } else if (cameraGranted) {
-                CameraPreview(Modifier.fillMaxSize(), useFrontCamera)
+                CameraPreview(Modifier.fillMaxSize(), useFrontCamera) { liveFaceDetected = it }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("📷", fontSize = 46.sp)
@@ -316,35 +319,61 @@ private fun EffectSticker(item: EffectItem, selected: Boolean, modifier: Modifie
 }
 
 @Composable
-private fun CameraPreview(modifier: Modifier = Modifier, useFrontCamera: Boolean = true) {
+private fun CameraPreview(
+    modifier: Modifier = Modifier,
+    useFrontCamera: Boolean = true,
+    onFaceDetected: (Boolean) -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    AndroidView(modifier = modifier, factory = { viewContext ->
-        PreviewView(viewContext).also { previewView ->
-            previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
-            val future = ProcessCameraProvider.getInstance(viewContext)
-            future.addListener({
-                val provider = future.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                try {
-                    provider.unbindAll()
-                    val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview)
-                } catch (_: Exception) {
-                    runCatching { provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview) }
-                }
-            }, ContextCompat.getMainExecutor(viewContext))
-        }
-    }, update = { previewView ->
+    val previewView = remember(context) {
+        PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+    }
+
+    AndroidView(modifier = modifier, factory = { previewView })
+
+    DisposableEffect(previewView, lifecycleOwner, useFrontCamera) {
+        val executor = Executors.newSingleThreadExecutor()
+        val analyzer = LiveFaceAnalyzer(onFaceDetected)
         val future = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        var previewUseCase: Preview? = null
+        var analysisUseCase: ImageAnalysis? = null
+        var disposed = false
+
         future.addListener({
-            runCatching {
-                val provider = future.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                provider.unbindAll()
-                val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                provider.bindToLifecycle(lifecycleOwner, selector, preview)
+            if (!disposed) {
+                runCatching {
+                    val cameraProvider = future.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { it.setAnalyzer(executor, analyzer) }
+                    val selector = if (useFrontCamera) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
+                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                    provider = cameraProvider
+                    previewUseCase = preview
+                    analysisUseCase = analysis
+                }.onFailure { onFaceDetected(false) }
             }
         }, ContextCompat.getMainExecutor(context))
-    })
+
+        onDispose {
+            disposed = true
+            analysisUseCase?.clearAnalyzer()
+            if (previewUseCase != null && analysisUseCase != null) {
+                provider?.unbind(previewUseCase, analysisUseCase)
+            }
+            analyzer.close()
+            executor.shutdown()
+            onFaceDetected(false)
+        }
+    }
 }
