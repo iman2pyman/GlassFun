@@ -112,7 +112,7 @@ private fun GlassFunScreen() {
         Surface(Modifier.fillMaxSize(), color = Canvas) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
-                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceGeometry != null, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it })
+                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile(Modifier.weight(1f), "دوربین زنده", "شروع بازی", Color(0xFF8057F5), "📸", { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) })
                     ActionTile(Modifier.weight(1f), "انتخاب عکس", "از گالری", Pink, "🖼️", { galleryLauncher.launch("image/*") })
@@ -243,7 +243,7 @@ private fun Header() {
 }
 
 @Composable
-private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, liveFaceDetected: Boolean, effectCode: Int, intensity: Float, onFaceGeometry: (FaceGeometry?) -> Unit) {
+private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, liveFaceDetected: Boolean, faceGeometry: FaceGeometry?, effectCode: Int, intensity: Float, onFaceGeometry: (FaceGeometry?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("🎬", fontSize = 19.sp)
@@ -259,7 +259,7 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
             if (photo != null) {
                 Image(photo.asImageBitmap(), contentDescription = "عکس انتخاب‌شده", modifier = Modifier.fillMaxSize())
             } else if (cameraGranted) {
-                CameraPreview(Modifier.fillMaxSize(), useFrontCamera, effectCode, intensity, onFaceGeometry)
+                CameraPreview(Modifier.fillMaxSize(), useFrontCamera, faceGeometry, effectCode, intensity, onFaceGeometry)
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("📷", fontSize = 46.sp)
@@ -335,6 +335,7 @@ private fun EffectSticker(item: EffectItem, selected: Boolean, modifier: Modifie
 private fun CameraPreview(
     modifier: Modifier = Modifier,
     useFrontCamera: Boolean = true,
+    faceGeometry: FaceGeometry?,
     effectCode: Int,
     intensity: Float,
     onFaceGeometry: (FaceGeometry?) -> Unit
@@ -344,8 +345,9 @@ private fun CameraPreview(
     val cameraView = remember(context) { GlassCameraView(context) }
 
     AndroidView(modifier = modifier, factory = { cameraView })
-    LaunchedEffect(cameraView, effectCode, intensity) {
-        cameraView.updateEffect(effectCode, intensity)
+    LaunchedEffect(cameraView, effectCode, intensity, faceGeometry) {
+        val focus = faceGeometry?.toGpuFocus(effectItems.getOrNull(effectCode)?.name.orEmpty())
+        cameraView.updateEffect(effectCode, intensity, focus?.centerX ?: 0.5f, focus?.centerY ?: 0.5f, focus?.radius ?: 0.32f)
     }
 
     DisposableEffect(cameraView, lifecycleOwner, useFrontCamera) {
