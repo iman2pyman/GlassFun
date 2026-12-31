@@ -28,10 +28,15 @@ class GlassGpuRenderer(
             attribute vec4 aPosition;
             attribute vec2 aTexCoord;
             uniform mat4 uTextureMatrix;
+            uniform vec4 uCropRect;
+            uniform float uMirrorX;
             varying vec2 vTexCoord;
             void main() {
                 gl_Position = aPosition;
-                vTexCoord = (uTextureMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
+                vec2 cropped = uCropRect.xy + aTexCoord * uCropRect.zw;
+                vec2 transformed = (uTextureMatrix * vec4(cropped, 0.0, 1.0)).xy;
+                transformed.x = mix(transformed.x, 1.0 - transformed.x, uMirrorX);
+                vTexCoord = transformed;
             }
         """
 
@@ -40,6 +45,8 @@ class GlassGpuRenderer(
             precision mediump float;
             uniform samplerExternalOES uCameraTexture;
             uniform mat4 uTextureMatrix;
+            uniform vec4 uCropRect;
+            uniform float uMirrorX;
             uniform vec2 uFaceCenter;
             uniform float uRadius;
             uniform float uIntensity;
@@ -48,7 +55,9 @@ class GlassGpuRenderer(
 
             void main() {
                 vec2 uv = vTexCoord;
-                vec2 faceCenter = (uTextureMatrix * vec4(uFaceCenter, 0.0, 1.0)).xy;
+                vec2 normalizedCenter = (uFaceCenter - uCropRect.xy) / max(uCropRect.zw, vec2(0.001));
+                vec2 faceCenter = (uTextureMatrix * vec4(normalizedCenter, 0.0, 1.0)).xy;
+                faceCenter.x = mix(faceCenter.x, 1.0 - faceCenter.x, uMirrorX);
                 vec2 delta = uv - faceCenter;
                 float distanceFromFace = length(delta);
                 float influence = max(0.0, 1.0 - distanceFromFace / max(uRadius, 0.001));
@@ -102,6 +111,11 @@ class GlassGpuRenderer(
     @Volatile private var faceX = 0.5f
     @Volatile private var faceY = 0.5f
     @Volatile private var faceRadius = 0.32f
+    @Volatile private var cropLeft = 0f
+    @Volatile private var cropTop = 0f
+    @Volatile private var cropWidth = 1f
+    @Volatile private var cropHeight = 1f
+    @Volatile private var mirrorX = false
 
     private var program = 0
     private var cameraTextureId = 0
@@ -117,6 +131,14 @@ class GlassGpuRenderer(
         faceX = centerX.coerceIn(0f, 1f)
         faceY = centerY.coerceIn(0f, 1f)
         faceRadius = radius.coerceIn(0.05f, 0.8f)
+    }
+
+    fun updateCameraTransform(left: Float, top: Float, width: Float, height: Float, mirrored: Boolean) {
+        cropLeft = left.coerceIn(0f, 1f)
+        cropTop = top.coerceIn(0f, 1f)
+        cropWidth = width.coerceIn(0.001f, 1f - cropLeft)
+        cropHeight = height.coerceIn(0.001f, 1f - cropTop)
+        mirrorX = mirrored
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -156,6 +178,8 @@ class GlassGpuRenderer(
         GLES20.glVertexAttribPointer(texCoordHandle, 2, GLES20.GL_FLOAT, false, 0, texCoords)
 
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTextureMatrix"), 1, false, textureMatrix, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uCropRect"), cropLeft, cropTop, cropWidth, cropHeight)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uMirrorX"), if (mirrorX) 1f else 0f)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uCameraTexture"), 0)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uFaceCenter"), faceX, faceY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uRadius"), faceRadius)
