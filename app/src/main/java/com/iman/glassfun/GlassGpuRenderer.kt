@@ -25,6 +25,8 @@ class GlassGpuRenderer(
 
     companion object {
         private const val VERTEX_SHADER = """
+            precision mediump float;
+            precision mediump int;
             attribute vec4 aPosition;
             attribute vec2 aTexCoord;
             uniform mat4 uTextureMatrix;
@@ -51,6 +53,7 @@ class GlassGpuRenderer(
         private const val FRAGMENT_SHADER = """
             #extension GL_OES_EGL_image_external : require
             precision mediump float;
+            precision mediump int;
             uniform samplerExternalOES uCameraTexture;
             uniform mat4 uTextureMatrix;
             uniform vec4 uCropRect;
