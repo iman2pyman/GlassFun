@@ -386,10 +386,10 @@ private fun CameraPreview(
 
         onDispose {
             disposed = true
-            cameraView.onPause()
-            cameraView.releaseCameraSurface()
             analysisUseCase?.clearAnalyzer()
             provider?.unbindAll()
+            cameraView.releaseCameraSurface()
+            cameraView.onPause()
             analyzer.close()
             executor.shutdown()
             onFaceGeometry(null)
