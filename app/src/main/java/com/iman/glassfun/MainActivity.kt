@@ -168,13 +168,14 @@ private fun GlassFunScreen() {
                         faceStatus = "در حال شناسایی چهره و پردازش تصویر..."
                         faceDetector.detectLargestFace(
                             source,
-                            onResult = { faceBounds ->
+                            onResult = { faceGeometry ->
+                                val faceBounds = faceGeometry?.bounds
                                 scope.launch {
                                     val rendered = withContext(Dispatchers.Default) {
-                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity, faceBounds)
+                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity, faceBounds, faceGeometry)
                                     }
                                     photo = rendered
-                                    faceStatus = if (faceBounds != null) "چهره شناسایی شد؛ افکت با توجه به محدوده صورت تنظیم شد ✓" else "چهره‌ای پیدا نشد؛ افکت شیشه‌ای عمومی اعمال شد"
+                                    faceStatus = if (faceBounds != null) "چهره و اجزای صورت شناسایی شدند؛ افکت روی ناحیه مناسب تنظیم شد ✓" else "چهره‌ای پیدا نشد؛ افکت شیشه‌ای عمومی اعمال شد"
                                     processing = false
                                 }
                             },
