@@ -336,7 +336,7 @@ private fun EffectSticker(item: EffectItem, selected: Boolean, modifier: Modifie
 private fun CameraPreview(
     modifier: Modifier = Modifier,
     useFrontCamera: Boolean = true,
-    onFaceDetected: (Boolean) -> Unit
+    onFaceGeometry: (FaceGeometry?) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -351,7 +351,6 @@ private fun CameraPreview(
         val analyzer = LiveFaceAnalyzer(onFaceGeometry)
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
-        var previewUseCase: Preview? = null
         var analysisUseCase: ImageAnalysis? = null
         var disposed = false
 
@@ -364,6 +363,7 @@ private fun CameraPreview(
                     }
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setTargetResolution(android.util.Size(480, 360))
                         .build()
                         .also { it.setAnalyzer(executor, analyzer) }
                     val selector = if (useFrontCamera) {
@@ -373,7 +373,6 @@ private fun CameraPreview(
                     }
                     cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
                     provider = cameraProvider
-                    previewUseCase = preview
                     analysisUseCase = analysis
                 }.onFailure { onFaceGeometry(null) }
             }
@@ -385,7 +384,7 @@ private fun CameraPreview(
             provider?.unbindAll()
             analyzer.close()
             executor.shutdown()
-            onFaceDetected(false)
+            onFaceGeometry(null)
         }
     }
 }
