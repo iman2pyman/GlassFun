@@ -27,6 +27,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 
@@ -48,14 +51,19 @@ private fun GlassFunScreen() {
     }
     var selectedEffect by remember { mutableStateOf("طبیعی") }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
-    val effects = listOf("طبیعی", "چشم فضایی", "بینی غول‌آسا", "گونه بادکنکی", "دهان عریض", "چشم‌ماهی", "صورت فشرده", "شیشه موج‌دار")
+    var originalPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var intensity by remember { mutableFloatStateOf(0.65f) }
+    var processing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val effects = listOf("طبیعی", "چشم فضایی", "بینی غول‌آسا", "گونه بادکنکی", "دهان عریض", "صورت دراز", "پیشانی غول‌آسا", "چشم‌ماهی", "صورت فشرده", "عدسی محدب", "شیشه موج‌دار", "تصویر دوتایی", "ترکیب ته استکان")
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        photo = uri?.let { runCatching {
+        originalPhoto = uri?.let { runCatching {
             context.contentResolver.openInputStream(it)?.use { stream ->
                 android.graphics.BitmapFactory.decodeStream(stream)
             }
         }.getOrNull() }
+        photo = originalPhoto
     }
 
     MaterialTheme {
@@ -82,7 +90,7 @@ private fun GlassFunScreen() {
                     }
                     if (photo != null) {
                         TextButton(
-                            onClick = { photo = null },
+                            onClick = { photo = null; originalPhoto = null },
                             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                         ) { Text("بازگشت به دوربین", color = Color.White) }
                     }
@@ -99,7 +107,35 @@ private fun GlassFunScreen() {
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("شدت افکت", color = Ink, fontSize = 13.sp)
+                    Slider(
+                        value = intensity,
+                        onValueChange = { intensity = it },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("${(intensity * 100).toInt()}٪", color = Ink, fontSize = 12.sp)
+                }
+                Button(
+                    enabled = originalPhoto != null && !processing,
+                    onClick = {
+                        val source = originalPhoto ?: return@Button
+                        processing = true
+                        scope.launch {
+                            val rendered = withContext(Dispatchers.Default) {
+                                GlassEffectRenderer.render(source, selectedEffect, intensity)
+                            }
+                            photo = rendered
+                            processing = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                ) {
+                    Text(if (processing) "در حال پردازش..." else "اعمال افکت روی عکس")
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = { galleryLauncher.launch("image/*") },
@@ -107,12 +143,13 @@ private fun GlassFunScreen() {
                         colors = ButtonDefaults.buttonColors(containerColor = Accent)
                     ) { Text("انتخاب از گالری") }
                     OutlinedButton(
-                        onClick = { photo = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        onClick = { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) },
                         modifier = Modifier.weight(1f)
                     ) { Text("دوربین زنده") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("افکت انتخاب‌شده: $selectedEffect", color = Color.Gray, fontSize = 13.sp)
+                Text("پردازش افکت فعلاً برای عکس انتخاب‌شده فعال است؛ پردازش زنده دوربین در مرحله بعد اضافه می‌شود.", color = Color.Gray, fontSize = 11.sp)
                 Text("نسخه آزمایشی 0.1.0", color = Color.Gray, fontSize = 11.sp)
             }
         }
