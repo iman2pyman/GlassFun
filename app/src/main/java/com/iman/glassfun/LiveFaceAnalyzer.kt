@@ -34,7 +34,7 @@ class LiveFaceAnalyzer(private val onFaceGeometry: (FaceGeometry?) -> Unit) : Im
                     if (!closed.get()) {
                         val geometry = faces.maxByOrNull {
                             it.boundingBox.width() * it.boundingBox.height()
-                        }?.let(FaceGeometry::from)
+                        }?.let { face -> FaceGeometry.from(face, imageProxy.width, imageProxy.height, imageProxy.imageInfo.rotationDegrees) }
                         onFaceGeometry(geometry)
                     }
                 }
