@@ -1,0 +1,55 @@
+package com.iman.glassfun
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import androidx.camera.core.SurfaceRequest
+import android.opengl.GLSurfaceView
+import java.util.concurrent.Executor
+
+/** GLSurfaceView host that bridges CameraX frames into the OpenGL ES renderer. */
+class GlassCameraView(context: Context) : GLSurfaceView(context) {
+    private val pendingRequests = mutableListOf<Pair<SurfaceRequest, Executor>>()
+    private var cameraTexture: SurfaceTexture? = null
+    private val gpuRenderer = GlassGpuRenderer(::onCameraTextureReady)
+
+    init {
+        setEGLContextClientVersion(2)
+        preserveEGLContextOnPause = true
+        setRenderer(gpuRenderer)
+        renderMode = RENDERMODE_WHEN_DIRTY
+    }
+
+    @Synchronized
+    private fun onCameraTextureReady(texture: SurfaceTexture) {
+        cameraTexture = texture
+        val waiting = pendingRequests.toList()
+        pendingRequests.clear()
+        waiting.forEach { (request, executor) -> provideSurfaceNow(request, executor, texture) }
+    }
+
+    @Synchronized
+    fun provideSurface(request: SurfaceRequest, executor: Executor) {
+        val texture = cameraTexture
+        if (texture == null) {
+            pendingRequests.add(request to executor)
+        } else {
+            provideSurfaceNow(request, executor, texture)
+        }
+    }
+
+    private fun provideSurfaceNow(request: SurfaceRequest, executor: Executor, texture: SurfaceTexture) {
+        texture.setDefaultBufferSize(request.resolution.width, request.resolution.height)
+        val surface = Surface(texture)
+        request.provideSurface(surface, executor) { result -> surface.release() }
+    }
+
+    fun updateEffect(code: Int, intensity: Float, centerX: Float = 0.5f, centerY: Float = 0.5f, radius: Float = 0.32f) {
+        gpuRenderer.updateEffect(code, intensity, centerX, centerY, radius)
+        requestRender()
+    }
+
+    fun releaseCameraSurface() {
+        queueEvent { gpuRenderer.release() }
+    }
+}
