@@ -39,6 +39,7 @@ class GlassGpuRenderer(
             #extension GL_OES_EGL_image_external : require
             precision mediump float;
             uniform samplerExternalOES uCameraTexture;
+            uniform mat4 uTextureMatrix;
             uniform vec2 uFaceCenter;
             uniform float uRadius;
             uniform float uIntensity;
@@ -71,7 +72,7 @@ class GlassGpuRenderer(
                 vec2 warped = faceCenter + delta * scale;
 
                 if (uEffect == 5) warped.y = faceCenter.y + delta.y * (1.0 + 0.45 * influence);
-                if (uEffect == 8) warped.y = uFaceCenter.y + delta.y * (1.0 - 0.38 * influence);
+                if (uEffect == 8) warped.y = faceCenter.y + delta.y * (1.0 - 0.38 * influence);
                 if (uEffect == 4) warped.x = faceCenter.x + delta.x * (1.0 + 0.55 * influence);
 
                 if (uEffect == 10 || uEffect == 12) {
