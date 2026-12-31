@@ -8,8 +8,10 @@ Android app for playful glass-bottom optical distortions and funny face effects.
 - Colorful sticker-based interface with 13 selectable effect presets.
 - Gallery photo import, live camera preview, and front/back camera switching.
 - Adjustable effect intensity and background-thread bitmap rendering.
-- Bundled Google ML Kit face detection with face, eye, nose, lip, and cheek contour extraction.
-- Effect-specific distortion focus uses detected facial feature coordinates; a general face-area fallback is retained when a contour is unavailable.
+- Bundled ML Kit face detection with face, eye, nose, lip, and cheek contour extraction for photo effects.
+- CameraX ImageAnalysis now runs a lightweight ML Kit face-presence detector on live frames.
+- Live analysis uses FAST mode, KEEP_ONLY_LATEST backpressure, a dedicated executor, and lifecycle cleanup.
+- Camera preview displays a live face-detection indicator.
 
 ## Development constraints
 
@@ -18,12 +20,11 @@ Android app for playful glass-bottom optical distortions and funny face effects.
 
 ## Roadmap
 
-1. Connect CameraX ImageAnalysis to ML Kit with frame throttling and lifecycle-safe cleanup.
-2. Render face-aware effects live with a GPU pipeline, retaining a lightweight fallback for entry-level devices.
-3. Add effect stacking, movable effect centers, photo export, and video recording.
-4. Optimize memory, frame rate, and thermal behavior for entry-level Android devices.
-5. Add automated unit and instrumentation coverage when the project build setup is ready.
+1. Add real-time GPU face distortion using live face geometry, not only face-presence detection.
+2. Add effect stacking, movable effect centers, photo export, and video recording.
+3. Optimize memory, frame rate, and thermal behavior for entry-level Android devices.
+4. Add automated unit and instrumentation coverage.
 
 ## Technical direction
 
-ML Kit face detection is bundled so the base face detector is available offline after installation. The current renderer remains a CPU bitmap-warp baseline isolated from the UI; the live analysis and GPU stages are still under development.
+The bundled ML Kit detector supports offline use after installation. Photo effects currently use CPU bitmap warping; the live camera stage currently detects face presence only. GPU rendering and live geometry-driven distortion remain future work.
