@@ -19,7 +19,8 @@ import kotlin.math.min
  * All GL calls stay on the GLSurfaceView render thread.
  */
 class GlassGpuRenderer(
-    private val onCameraSurfaceReady: (SurfaceTexture) -> Unit
+    private val onCameraSurfaceReady: (SurfaceTexture) -> Unit,
+    private val onFrameAvailable: () -> Unit
 ) : GLSurfaceView.Renderer {
 
     companion object {
@@ -103,7 +104,7 @@ class GlassGpuRenderer(
     private var program = 0
     private var cameraTextureId = 0
     private var cameraSurfaceTexture: SurfaceTexture? = null
-    private var frameAvailable = false
+    @Volatile private var frameAvailable = false
     private val textureMatrix = FloatArray(16)
     private val positions: FloatBuffer = createBuffer(POSITIONS)
     private val texCoords: FloatBuffer = createBuffer(TEX_COORDS)
@@ -120,7 +121,10 @@ class GlassGpuRenderer(
         program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER)
         cameraTextureId = createExternalTexture()
         cameraSurfaceTexture = SurfaceTexture(cameraTextureId).apply {
-            setOnFrameAvailableListener { frameAvailable = true }
+            setOnFrameAvailableListener {
+                frameAvailable = true
+                onFrameAvailable()
+            }
         }
         onCameraSurfaceReady(cameraSurfaceTexture!!)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
