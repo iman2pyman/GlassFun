@@ -12,7 +12,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -340,11 +339,9 @@ private fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val previewView = remember(context) {
-        PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-    }
+    val cameraView = remember(context) { GlassCameraView(context) }
 
-    AndroidView(modifier = modifier, factory = { previewView })
+    AndroidView(modifier = modifier, factory = { cameraView })
 
     DisposableEffect(previewView, lifecycleOwner, useFrontCamera) {
         val executor = Executors.newSingleThreadExecutor()
@@ -359,7 +356,9 @@ private fun CameraPreview(
                 runCatching {
                     val cameraProvider = future.get()
                     val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
+                        it.setSurfaceProvider(executor) { request ->
+                            cameraView.provideSurface(request, executor)
+                        }
                     }
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -378,8 +377,12 @@ private fun CameraPreview(
             }
         }, ContextCompat.getMainExecutor(context))
 
+        cameraView.onResume()
+
         onDispose {
             disposed = true
+            cameraView.onPause()
+            cameraView.releaseCameraSurface()
             analysisUseCase?.clearAnalyzer()
             provider?.unbindAll()
             analyzer.close()
