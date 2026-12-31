@@ -1,6 +1,7 @@
 package com.iman.glassfun
 
 import android.graphics.Bitmap
+import android.graphics.RectF
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -10,7 +11,7 @@ import kotlin.math.sqrt
  * Coordinates are normalized to the source bitmap dimensions.
  */
 object GlassEffectRenderer {
-    fun render(source: Bitmap, effect: String, intensity: Float): Bitmap {
+    fun render(source: Bitmap, effect: String, intensity: Float, faceBounds: RectF? = null): Bitmap {
         if (effect == "طبیعی" || intensity <= 0f) return source.copy(Bitmap.Config.ARGB_8888, true)
 
         val input = source.copy(Bitmap.Config.ARGB_8888, false)
@@ -21,9 +22,10 @@ object GlassEffectRenderer {
         val src = IntArray(width * height)
         input.getPixels(src, 0, width, 0, 0, width, height)
         val out = IntArray(src.size)
-        val cx = width * 0.5f
-        val cy = height * 0.48f
-        val radius = min(width, height) * 0.34f
+        val face = faceBounds?.let { RectF(it).apply { intersect(0f, 0f, width.toFloat(), height.toFloat()) } }
+        val cx = face?.centerX() ?: width * 0.5f
+        val cy = face?.centerY() ?: height * 0.48f
+        val radius = face?.let { min(it.width(), it.height()) * 0.58f } ?: (min(width, height) * 0.34f)
         val amount = intensity.coerceIn(0f, 1f)
 
         for (y in 0 until height) {
@@ -56,15 +58,19 @@ object GlassEffectRenderer {
 
                         val verticalFocus = when (effect) {
                             "چشم فضایی" -> 0.34f
-                            "بینی غول‌آسا" -> 0.52f
-                            "گونه بادکنکی" -> 0.56f
-                            "دهان عریض" -> 0.70f
-                            "پیشانی غول‌آسا" -> 0.20f
+                            "بینی غول‌آسا" -> 0.54f
+                            "گونه بادکنکی" -> 0.62f
+                            "دهان عریض" -> 0.72f
+                            "پیشانی غول‌آسا" -> 0.18f
                             else -> 0.50f
                         }
-                        val focusY = (verticalFocus - 0.48f) * height
+                        val focusY = if (face != null) {
+                            face.top + face.height() * verticalFocus - cy
+                        } else {
+                            (verticalFocus - 0.48f) * height
+                        }
                         val focusX = if (effect == "گونه بادکنکی") {
-                            if (x < cx) -width * 0.12f else width * 0.12f
+                            if (x < cx) -(face?.width() ?: width.toFloat()) * 0.16f else (face?.width() ?: width.toFloat()) * 0.16f
                         } else 0f
                         val fx = x - (cx + focusX)
                         val fy = y - (cy + focusY)
