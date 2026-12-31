@@ -40,6 +40,18 @@ class GlassCameraView(context: Context) : GLSurfaceView(context) {
 
     private fun provideSurfaceNow(request: SurfaceRequest, executor: Executor, texture: SurfaceTexture) {
         texture.setDefaultBufferSize(request.resolution.width, request.resolution.height)
+        request.setTransformationInfoListener(executor) { info ->
+            val resolution = request.resolution
+            val crop = info.cropRect
+            gpuRenderer.updateCameraTransform(
+                left = crop.left.toFloat() / resolution.width,
+                top = crop.top.toFloat() / resolution.height,
+                width = crop.width().toFloat() / resolution.width,
+                height = crop.height().toFloat() / resolution.height,
+                mirrored = info.isMirroring
+            )
+            requestRender()
+        }
         val surface = Surface(texture)
         request.provideSurface(surface, executor) { result -> surface.release() }
     }
