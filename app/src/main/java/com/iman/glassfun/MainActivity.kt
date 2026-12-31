@@ -152,7 +152,7 @@ private fun GlassFunScreen() {
                                 Text("شدت افکت رو تنظیم کن", color = Color.Gray, fontSize = 11.sp)
                             }
                             Surface(color = Color(0xFFFFEDF5), shape = RoundedCornerShape(12.dp)) {
-                                Text("\${(intensity * 100).toInt()}٪", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Pink, fontWeight = FontWeight.ExtraBold)
+                                Text("${(intensity * 100).toInt()}٪", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Pink, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                         Slider(value = intensity, onValueChange = { intensity = it }, valueRange = 0f..1f, colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Purple, inactiveTrackColor = Color(0xFFE8E3F6)))
@@ -211,7 +211,7 @@ private fun GlassFunScreen() {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("انتخاب تو:", color = Color.Gray, fontSize = 12.sp)
                     Spacer(Modifier.width(7.dp))
-                    Text("\${selectedEffect.emoji} \${selectedEffect.name}", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("${selectedEffect.emoji} ${selectedEffect.name}", color = Ink, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     Text("GlassFun ✨", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 }
