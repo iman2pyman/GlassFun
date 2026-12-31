@@ -49,6 +49,7 @@ class GlassCameraView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    @Synchronized
     fun releaseCameraSurface() {
         gpuRenderer.release()
         cameraTexture = null
