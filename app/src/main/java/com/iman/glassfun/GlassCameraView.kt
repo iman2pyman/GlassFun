@@ -45,10 +45,11 @@ class GlassCameraView(context: Context) : GLSurfaceView(context) {
             val crop = info.cropRect
             gpuRenderer.updateCameraTransform(
                 left = crop.left.toFloat() / resolution.width,
-                top = crop.top.toFloat() / resolution.height,
+                top = 1f - crop.bottom.toFloat() / resolution.height,
                 width = crop.width().toFloat() / resolution.width,
                 height = crop.height().toFloat() / resolution.height,
-                mirrored = info.isMirroring
+                mirrored = info.isMirroring,
+                rotation = if (info.hasCameraTransform()) 0 else info.rotationDegrees
             )
             requestRender()
         }
