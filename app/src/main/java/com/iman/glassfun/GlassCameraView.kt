@@ -11,7 +11,7 @@ import java.util.concurrent.Executor
 class GlassCameraView(context: Context) : GLSurfaceView(context) {
     private val pendingRequests = mutableListOf<Pair<SurfaceRequest, Executor>>()
     private var cameraTexture: SurfaceTexture? = null
-    private val gpuRenderer = GlassGpuRenderer(::onCameraTextureReady)
+    private val gpuRenderer = GlassGpuRenderer(::onCameraTextureReady) { requestRender() }
 
     init {
         setEGLContextClientVersion(2)
@@ -50,6 +50,7 @@ class GlassCameraView(context: Context) : GLSurfaceView(context) {
     }
 
     fun releaseCameraSurface() {
-        queueEvent { gpuRenderer.release() }
+        gpuRenderer.release()
+        cameraTexture = null
     }
 }
