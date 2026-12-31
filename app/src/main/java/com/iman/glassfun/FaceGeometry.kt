@@ -11,7 +11,7 @@ data class FaceGeometry(val bounds: RectF, val contours: Map<Int, List<PointF>>)
             "چشم فضایی", "چشم‌ماهی" -> listOf(FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE)
             "بینی غول‌آسا", "عدسی محدب", "ترکیب ته استکان" -> listOf(FaceContour.NOSE_BRIDGE, FaceContour.NOSE_BOTTOM)
             "گونه بادکنکی" -> listOf(FaceContour.LEFT_CHEEK, FaceContour.RIGHT_CHEEK)
-            "دهان عریض" -> listOf(FaceContour.UPPER_LIP, FaceContour.LOWER_LIP)
+            "دهان عریض" -> listOf(FaceContour.UPPER_LIP_TOP, FaceContour.UPPER_LIP_BOTTOM, FaceContour.LOWER_LIP_TOP, FaceContour.LOWER_LIP_BOTTOM)
             else -> emptyList()
         }
         val points = types.flatMap { contours[it].orEmpty() }
@@ -24,7 +24,7 @@ data class FaceGeometry(val bounds: RectF, val contours: Map<Int, List<PointF>>)
             val types = listOf(
                 FaceContour.FACE, FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE,
                 FaceContour.NOSE_BRIDGE, FaceContour.NOSE_BOTTOM,
-                FaceContour.UPPER_LIP, FaceContour.LOWER_LIP,
+                FaceContour.UPPER_LIP_TOP, FaceContour.UPPER_LIP_BOTTOM, FaceContour.LOWER_LIP_TOP, FaceContour.LOWER_LIP_BOTTOM,
                 FaceContour.LEFT_CHEEK, FaceContour.RIGHT_CHEEK
             )
             val contours = types.mapNotNull { type ->
