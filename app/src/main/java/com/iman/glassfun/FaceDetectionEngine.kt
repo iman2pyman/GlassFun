@@ -2,16 +2,12 @@ package com.iman.glassfun
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.RectF
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
 
-/**
- * On-device face detector. The bundled ML Kit model works offline after installation.
- * Detection is asynchronous so image processing never blocks the UI thread.
- */
+/** On-device ML Kit face detector. The bundled model works offline after installation. */
 class FaceDetectionEngine(context: Context) : AutoCloseable {
     private val detector: FaceDetector
 
@@ -27,17 +23,13 @@ class FaceDetectionEngine(context: Context) : AutoCloseable {
         detector = FaceDetection.getClient(options)
     }
 
-    fun detectLargestFace(bitmap: Bitmap, onResult: (RectF?) -> Unit, onError: (Exception) -> Unit = {}) {
-        val image = InputImage.fromBitmap(bitmap, 0)
-        detector.process(image)
+    fun detectLargestFace(bitmap: Bitmap, onResult: (FaceGeometry?) -> Unit, onError: (Exception) -> Unit = {}) {
+        detector.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { faces ->
-                val largest = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
-                onResult(largest?.boundingBox?.let { RectF(it) })
+                onResult(faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.let(FaceGeometry::from))
             }
             .addOnFailureListener { error -> onError(error) }
     }
 
-    override fun close() {
-        detector.close()
-    }
+    override fun close() = detector.close()
 }
