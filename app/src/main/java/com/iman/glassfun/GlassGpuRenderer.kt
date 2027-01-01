@@ -85,7 +85,6 @@ class GlassGpuRenderer(
                 influence = influence * influence * uIntensity * 1.5;
 
                 vec2 warped = uv;
-                vec2 delta = uv - faceCenter;
 
                 if (uEffect == 1 || uEffect == 2 || uEffect == 3 || uEffect == 7 || uEffect == 9) {
                     float strength = 0.0;
