@@ -26,6 +26,9 @@ data class FaceGeometry(
             "دهان عریض" -> listOf(FaceContour.UPPER_LIP_TOP, FaceContour.UPPER_LIP_BOTTOM, FaceContour.LOWER_LIP_TOP, FaceContour.LOWER_LIP_BOTTOM)
             else -> emptyList()
         }
+        if (effect == "پیشانی غول‌آسا") {
+            return PointF(bounds.centerX(), bounds.top + bounds.height() * 0.20f)
+        }
         val points = types.flatMap { contours[it].orEmpty() }
         if (points.isEmpty()) return null
         return PointF(points.map { it.x }.average().toFloat(), points.map { it.y }.average().toFloat())
