@@ -94,7 +94,7 @@ private fun GlassFunScreen() {
     var liveFaceGeometry by remember { mutableStateOf<FaceGeometry?>(null) }
     val faceDetector = remember(context) { FaceDetectionEngine(context) }
     DisposableEffect(faceDetector) { onDispose { faceDetector.close() } }
-    var useFrontCamera by remember { mutableStateOf(true) }
+    var useFrontCamera by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
