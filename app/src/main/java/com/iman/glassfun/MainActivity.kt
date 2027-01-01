@@ -157,7 +157,7 @@ private fun GlassFunScreen() {
             } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
-                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it })
+                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, { useFrontCamera = !useFrontCamera }, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile(Modifier.weight(1f), "دوربین زنده", "شروع بازی", Color(0xFF8057F5), "📸", { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) })
                     ActionTile(Modifier.weight(1f), "انتخاب عکس", "از گالری", Pink, "🖼️", { galleryLauncher.launch("image/*") })
@@ -327,7 +327,7 @@ private fun Header() {
 }
 
 @Composable
-private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, liveFaceDetected: Boolean, faceGeometry: FaceGeometry?, effectCode: Int, intensity: Float, onFaceGeometry: (FaceGeometry?) -> Unit) {
+private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, onToggleCamera: () -> Unit, liveFaceDetected: Boolean, faceGeometry: FaceGeometry?, effectCode: Int, intensity: Float, onFaceGeometry: (FaceGeometry?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("🎬", fontSize = 19.sp)
@@ -358,6 +358,15 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
                     TextButton(onClick = onBackToCamera) { Text("✕ بستن عکس", color = Color.White, fontSize = 11.sp) }
                 }
             } else if (cameraGranted) {
+                Surface(
+                    Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    color = Color.Black.copy(alpha = 0.62f),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    TextButton(onClick = onToggleCamera) {
+                        Text(if (useFrontCamera) "🔄 دوربین عقب" else "🔄 دوربین جلو", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Surface(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                     color = Color.Black.copy(alpha = 0.58f),
