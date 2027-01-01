@@ -458,12 +458,14 @@ private fun CameraPreview(
             if (!disposed) {
                 runCatching {
                     val cameraProvider = future.get()
-                    val preview = Preview.Builder().build().also {
+                    val targetRotation = cameraView.display?.rotation ?: android.view.Surface.ROTATION_0
+                    val preview = Preview.Builder().setTargetRotation(targetRotation).build().also {
                         it.setSurfaceProvider(executor) { request ->
                             cameraView.provideSurface(request, executor)
                         }
                     }
                     val analysis = ImageAnalysis.Builder()
+                        .setTargetRotation(targetRotation)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setTargetResolution(android.util.Size(480, 360))
                         .build()
