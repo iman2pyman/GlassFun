@@ -108,8 +108,53 @@ private fun GlassFunScreen() {
         photo = originalPhoto
     }
 
+        val applyGalleryEffect: (EffectItem) -> Unit = { item ->
+            selectedEffect = item
+            val source = originalPhoto
+            if (source != null && !processing) {
+                processing = true
+                faceStatus = "در حال اعمال افکت..."
+                faceDetector.detectLargestFace(
+                    source,
+                    onResult = { faceGeometry ->
+                        scope.launch {
+                            val rendered = withContext(Dispatchers.Default) {
+                                GlassEffectRenderer.render(source, item.name, intensity, faceGeometry?.bounds, faceGeometry)
+                            }
+                            photo = rendered
+                            faceStatus = if (faceGeometry != null) "افکت با تشخیص چهره اعمال شد ✓" else "افکت اعمال شد ✓"
+                            processing = false
+                        }
+                    },
+                    onError = {
+                        scope.launch {
+                            val rendered = withContext(Dispatchers.Default) {
+                                GlassEffectRenderer.render(source, item.name, intensity)
+                            }
+                            photo = rendered
+                            faceStatus = "افکت اعمال شد ✓"
+                            processing = false
+                        }
+                    }
+                )
+            }
+        }
+
     MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Pink, background = Canvas, surface = Color.White, onSurface = Ink)) {
         Surface(Modifier.fillMaxSize(), color = Canvas) {
+            if (originalPhoto != null) {
+                GalleryEditor(
+                    photo = photo ?: originalPhoto!!,
+                    selectedEffect = selectedEffect,
+                    intensity = intensity,
+                    processing = processing,
+                    faceStatus = faceStatus,
+                    onEffectSelected = applyGalleryEffect,
+                    onIntensityChange = { intensity = it },
+                    onReset = { photo = originalPhoto },
+                    onClose = { photo = null; originalPhoto = null; processing = false }
+                )
+            } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
                 PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it })
@@ -163,60 +208,99 @@ private fun GlassFunScreen() {
                     }
                 }
 
-                Button(
-                    onClick = {
-                        val source = originalPhoto ?: return@Button
-                        processing = true
-                        faceStatus = "در حال شناسایی چهره و پردازش تصویر..."
-                        faceDetector.detectLargestFace(
-                            source,
-                            onResult = { faceGeometry ->
-                                val faceBounds = faceGeometry?.bounds
-                                scope.launch {
-                                    val rendered = withContext(Dispatchers.Default) {
-                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity, faceBounds, faceGeometry)
-                                    }
-                                    photo = rendered
-                                    faceStatus = if (faceBounds != null) "چهره و اجزای صورت شناسایی شدند؛ افکت روی ناحیه مناسب تنظیم شد ✓" else "چهره‌ای پیدا نشد؛ افکت شیشه‌ای عمومی اعمال شد"
-                                    processing = false
-                                }
-                            },
-                            onError = {
-                                scope.launch {
-                                    val rendered = withContext(Dispatchers.Default) {
-                                        GlassEffectRenderer.render(source, selectedEffect.name, intensity)
-                                    }
-                                    photo = rendered
-                                    faceStatus = "تشخیص چهره در دسترس نبود؛ افکت عمومی اعمال شد"
-                                    processing = false
-                                }
-                            }
-                        )
-                    },
-                    enabled = originalPhoto != null && !processing,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(58.dp).shadow(8.dp, RoundedCornerShape(20.dp)),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Purple, disabledContainerColor = Color(0xFFBDB8D0))
-                ) {
-                    Icon(Icons.Default.AutoAwesome, null)
-                    Spacer(Modifier.width(9.dp))
-                    Text(if (processing) "دارم جادو می‌کنم..." else "✨ اعمال افکت روی عکس ✨", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                }
-                Text(faceStatus, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 5.dp), textAlign = TextAlign.Center, color = Color(0xFF77718E), fontSize = 10.sp)
-                OutlinedButton(onClick = { photo = originalPhoto }, enabled = originalPhoto != null && !processing, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).height(48.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Purple.copy(alpha = 0.35f))) {
-                    Icon(Icons.Default.Refresh, null, tint = Purple)
-                    Spacer(Modifier.width(8.dp))
-                    Text("بازگشت به عکس اصلی", color = Purple, fontWeight = FontWeight.Bold)
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("انتخاب تو:", color = Color.Gray, fontSize = 12.sp)
-                    Spacer(Modifier.width(7.dp))
-                    Text("${selectedEffect.emoji} ${selectedEffect.name}", color = Ink, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Text("GlassFun ✨", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                }
                 Text("با دوستات بخند، عکس‌های عجیب بساز! 💜", Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = TextAlign.Center, color = Color(0xFF89849D), fontSize = 11.sp)
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryEditor(
+    photo: Bitmap,
+    selectedEffect: EffectItem,
+    intensity: Float,
+    processing: Boolean,
+    faceStatus: String,
+    onEffectSelected: (EffectItem) -> Unit,
+    onIntensityChange: (Float) -> Unit,
+    onReset: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(Canvas).padding(top = 10.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onClose) { Text("‹ بازگشت", color = Purple, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.weight(1f))
+            Text("استودیو افکت‌ها", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onReset, enabled = !processing) { Text("بازنشانی", color = Pink, fontWeight = FontWeight.Bold) }
+        }
+        Box(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(24.dp)).background(Color(0xFF211C3D)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = photo.asImageBitmap(),
+                contentDescription = "پیش‌نمایش عکس ویرایش‌شده",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+            if (processing) {
+                Surface(Modifier.align(Alignment.Center), color = Color.Black.copy(alpha = 0.62f), shape = RoundedCornerShape(18.dp)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(9.dp))
+                        Text("در حال اعمال افکت...", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Text(faceStatus, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), color = Color(0xFF77718E), fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("افکت‌ها", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+            Spacer(Modifier.weight(1f))
+            Text("برای اعمال، لمس کن", color = Color.Gray, fontSize = 10.sp)
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            effectItems.forEach { item ->
+                val selected = selectedEffect.name == item.name
+                Card(
+                    modifier = Modifier.width(76.dp).height(76.dp),
+                    onClick = { if (!processing) onEffectSelected(item) },
+                    enabled = !processing,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (selected) item.tint.copy(alpha = 0.18f) else Color.White),
+                    border = BorderStroke(if (selected) 1.8.dp else 1.dp, if (selected) item.tint else Color(0xFFECE8F3)),
+                    elevation = CardDefaults.cardElevation(if (selected) 3.dp else 0.dp)
+                ) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text(item.emoji, fontSize = 22.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(item.name, color = if (selected) item.tint else Ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 10.sp)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("شدت", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Slider(
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                value = intensity,
+                onValueChange = onIntensityChange,
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Purple)
+            )
+            Text("${(intensity * 100).toInt()}٪", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
