@@ -82,38 +82,52 @@ class GlassGpuRenderer(
                 vec2 delta = uv - faceCenter;
                 float distanceFromFace = length(delta);
                 float influence = max(0.0, 1.0 - distanceFromFace / max(uRadius, 0.001));
-                influence = influence * influence * uIntensity;
+                influence = influence * influence * uIntensity * 1.5;
 
-                float radial = 0.0;
-                if (uEffect == 1) radial = -0.42;
-                else if (uEffect == 2) radial = -0.62;
-                else if (uEffect == 3) radial = -0.48;
-                else if (uEffect == 4) radial = 0.30;
-                else if (uEffect == 5) radial = 0.22;
-                else if (uEffect == 6) radial = -0.36;
-                else if (uEffect == 7) radial = -0.72;
-                else if (uEffect == 8) radial = 0.48;
-                else if (uEffect == 9) radial = -0.38;
-                else if (uEffect == 10) radial = 0.10;
-                else if (uEffect == 11) radial = 0.06;
-                else if (uEffect == 12) radial = -0.52;
+                vec2 warped = uv;
+                vec2 delta = uv - faceCenter;
 
-                float scale = 1.0 + radial * influence;
-                vec2 warped = faceCenter + delta * scale;
+                if (uEffect == 1 || uEffect == 2 || uEffect == 3 || uEffect == 7 || uEffect == 9) {
+                    float strength = 0.0;
+                    if (uEffect == 1) strength = 0.58;
+                    else if (uEffect == 2 || uEffect == 9) strength = 0.62;
+                    else if (uEffect == 3) strength = 0.48;
+                    else if (uEffect == 7) strength = 0.72;
+                    float scale = 1.0 - strength * influence;
+                    warped = faceCenter + delta * scale;
+                }
 
-                if (uEffect == 5) warped.y = faceCenter.y + delta.y * (1.0 + 0.45 * influence);
-                if (uEffect == 8) warped.y = faceCenter.y + delta.y * (1.0 - 0.38 * influence);
-                if (uEffect == 4) warped.x = faceCenter.x + delta.x * (1.0 + 0.55 * influence);
+                // Wide mouth: enlarge horizontally around the detected lip center.
+                if (uEffect == 4) {
+                    warped.x = faceCenter.x + delta.x * (1.0 - 0.78 * influence);
+                    warped.y = faceCenter.y + delta.y * (1.0 - 0.12 * influence);
+                }
+
+                // Long face and compressed face are opposite vertical deformations.
+                if (uEffect == 5) warped.y = faceCenter.y + delta.y * (1.0 - 0.48 * influence);
+                if (uEffect == 8) warped.y = faceCenter.y + delta.y * (1.0 + 0.52 * influence);
+
+                // Oversized forehead expands the upper-face region around its own focus point.
+                if (uEffect == 6) {
+                    warped.x = faceCenter.x + delta.x * (1.0 - 0.62 * influence);
+                    warped.y = faceCenter.y + delta.y * (1.0 - 0.42 * influence);
+                }
 
                 if (uEffect == 10 || uEffect == 12) {
-                    float wave = sin(uv.y * 34.0 + uv.x * 12.0) * 0.018 * influence;
+                    float wave = sin(uv.y * 34.0 + uv.x * 12.0) * 0.030 * influence;
                     warped.x += wave;
-                    warped.y += cos(uv.x * 28.0) * 0.010 * influence;
+                    warped.y += cos(uv.x * 28.0) * 0.016 * influence;
                 }
-                if (uEffect == 11) warped.x += sin(uv.y * 16.0) * 0.018 * influence;
 
                 warped = clamp(warped, vec2(0.002), vec2(0.998));
-                gl_FragColor = texture2D(uCameraTexture, warped);
+                if (uEffect == 11) {
+                    vec4 baseImage = texture2D(uCameraTexture, uv);
+                    vec2 ghostUv = clamp(uv - vec2(0.035 * uIntensity, 0.0), vec2(0.002), vec2(0.998));
+                    vec4 ghostImage = texture2D(uCameraTexture, ghostUv);
+                    gl_FragColor = mix(baseImage, ghostImage, 0.48);
+                } else {
+                    gl_FragColor = texture2D(uCameraTexture, warped);
+                }
             }
         """
 
