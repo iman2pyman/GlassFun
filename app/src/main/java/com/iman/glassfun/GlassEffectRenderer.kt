@@ -1,17 +1,24 @@
 package com.iman.glassfun
 
 import android.graphics.Bitmap
+import android.graphics.PointF
 import android.graphics.RectF
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Lightweight CPU image-warping fallback for entry-level devices.
- * Coordinates are normalized to the source bitmap dimensions.
+ * CPU image warping for still images. Every effect has a dedicated deformation
+ * so its visible direction matches the effect name.
  */
 object GlassEffectRenderer {
-    fun render(source: Bitmap, effect: String, intensity: Float, faceBounds: RectF? = null, faceGeometry: FaceGeometry? = null): Bitmap {
+    fun render(
+        source: Bitmap,
+        effect: String,
+        intensity: Float,
+        faceBounds: RectF? = null,
+        faceGeometry: FaceGeometry? = null
+    ): Bitmap {
         if (effect == "طبیعی" || intensity <= 0f) return source.copy(Bitmap.Config.ARGB_8888, true)
 
         val input = source.copy(Bitmap.Config.ARGB_8888, false)
@@ -22,81 +29,106 @@ object GlassEffectRenderer {
         val src = IntArray(width * height)
         input.getPixels(src, 0, width, 0, 0, width, height)
         val out = IntArray(src.size)
-        val face = faceBounds?.let { RectF(it).apply { intersect(0f, 0f, width.toFloat(), height.toFloat()) } }
+        val face = faceBounds?.let {
+            RectF(it).apply { intersect(0f, 0f, width.toFloat(), height.toFloat()) }
+        }
         val cx = face?.centerX() ?: width * 0.5f
         val cy = face?.centerY() ?: height * 0.48f
-        val radius = face?.let { min(it.width(), it.height()) * 0.58f } ?: (min(width, height) * 0.34f)
+        val radius = face?.let { min(it.width(), it.height()) * 0.62f }
+            ?: (min(width, height) * 0.38f)
         val amount = intensity.coerceIn(0f, 1f) * 1.5f
-        val featureFocus = faceGeometry?.focusPoint(effect)
+        val focus = faceGeometry?.focusPoint(effect)
+        val targetX = focus?.x ?: cx
+        val targetY = focus?.y ?: when (effect) {
+            "پیشانی غول‌آسا" -> face?.let { it.top + it.height() * 0.20f } ?: height * 0.30f
+            else -> cy
+        }
+
+        fun sample(x: Float, y: Float): Int {
+            val ix = x.toInt().coerceIn(0, width - 1)
+            val iy = y.toInt().coerceIn(0, height - 1)
+            return src[iy * width + ix]
+        }
 
         for (y in 0 until height) {
             for (x in 0 until width) {
-                val dx = (x - cx) / radius
-                val dy = (y - cy) / radius
-                val r2 = dx * dx + dy * dy
-                var sx = x.toFloat()
-                var sy = y.toFloat()
+                val px = x.toFloat()
+                val py = y.toFloat()
+                val dx = px - targetX
+                val dy = py - targetY
+                val distance = sqrt(dx * dx + dy * dy) / radius.coerceAtLeast(1f)
+                val influence = (1f - distance).coerceIn(0f, 1f).let { it * it } * amount
+                var sx = px
+                var sy = py
 
                 when (effect) {
-                    "چشم فضایی", "بینی غول‌آسا", "گونه بادکنکی", "دهان عریض",
-                    "صورت دراز", "پیشانی غول‌آسا", "چشم‌ماهی", "صورت فشرده",
-                    "عدسی محدب", "شیشه موج‌دار", "تصویر دوتایی", "ترکیب ته استکان" -> {
-                                                val radial = when (effect) {
-                            "چشم فضایی" -> -0.42f
-                            "بینی غول‌آسا" -> -0.62f
-                            "گونه بادکنکی" -> -0.48f
-                            "دهان عریض" -> 0.30f
-                            "صورت دراز" -> 0.22f
-                            "پیشانی غول‌آسا" -> -0.36f
-                            "چشم‌ماهی" -> -0.72f
-                            "صورت فشرده" -> 0.48f
-                            "عدسی محدب" -> -0.38f
-                            "شیشه موج‌دار" -> 0.10f
-                            "تصویر دوتایی" -> 0.06f
-                            else -> -0.52f
-                        } * amount
-
-                        val verticalFocus = when (effect) {
-                            "چشم فضایی" -> 0.34f
-                            "بینی غول‌آسا" -> 0.54f
-                            "گونه بادکنکی" -> 0.62f
-                            "دهان عریض" -> 0.72f
-                            "پیشانی غول‌آسا" -> 0.18f
-                            else -> 0.50f
-                        }
-                        val focusY = if (face != null) {
-                            face.top + face.height() * verticalFocus - cy
-                        } else {
-                            (verticalFocus - 0.48f) * height
-                        }
-                        val focusX = if (effect == "گونه بادکنکی") {
-                            if (x < cx) -(face?.width() ?: width.toFloat()) * 0.16f else (face?.width() ?: width.toFloat()) * 0.16f
-                        } else 0f
-                        val targetX = featureFocus?.x ?: (cx + focusX)
-                        val targetY = featureFocus?.y ?: (cy + focusY)
-                        val fx = x - targetX
-                        val fy = y - targetY
-                        val fr = sqrt((fx * fx + fy * fy).toDouble()).toFloat() / radius
-                        val influence = max(0f, 1f - fr) * amount
-                        val scale = 1f + radial * influence
-                        sx = targetX + fx * scale
-                        sy = targetY + fy * scale
-
-                        if (effect == "صورت دراز") sy = cy + (y - cy) * (1f + 0.45f * influence)
-                        if (effect == "صورت فشرده") sy = cy + (y - cy) * (1f - 0.38f * influence)
-                        if (effect == "دهان عریض") sx = cx + (x - cx) * (1f + 0.55f * influence)
-                        if (effect == "شیشه موج‌دار" || effect == "ترکیب ته استکان") {
-                            val wave = kotlin.math.sin(y * 0.055f + x * 0.018f) * 10f * amount * influence
-                            sx += wave
-                            sy += kotlin.math.cos(x * 0.045f) * 5f * amount * influence
-                        }
-                        if (effect == "تصویر دوتایی") sx += kotlin.math.sin(y * 0.025f) * 9f * amount * influence
+                    "دهان عریض" -> {
+                        // Pull source pixels toward the lip center: the output mouth grows.
+                        sx = targetX + dx * (1f - 0.78f * influence)
+                        sy = targetY + dy * (1f - 0.12f * influence)
+                    }
+                    "پیشانی غول‌آسا" -> {
+                        // Expand only the upper-face region around the forehead focus.
+                        sx = targetX + dx * (1f - 0.62f * influence)
+                        sy = targetY + dy * (1f - 0.42f * influence)
+                    }
+                    "صورت دراز" -> {
+                        val local = (1f - (py - cy).let { kotlin.math.abs(it) } / radius).coerceIn(0f, 1f) * amount
+                        sy = cy + (py - cy) * (1f - 0.48f * local)
+                    }
+                    "صورت فشرده" -> {
+                        val local = (1f - kotlin.math.abs(py - cy) / radius).coerceIn(0f, 1f) * amount
+                        sy = cy + (py - cy) * (1f + 0.52f * local)
+                    }
+                    "چشم فضایی" -> {
+                        val eyeFocus = faceGeometry?.focusPoint(effect)
+                        val ex = eyeFocus?.x ?: cx
+                        val ey = eyeFocus?.y ?: (face?.top?.plus((face.height() * 0.36f)) ?: cy)
+                        val ddx = px - ex
+                        val ddy = py - ey
+                        val local = (1f - sqrt(ddx * ddx + ddy * ddy) / (radius * 0.62f)).coerceIn(0f, 1f) * amount
+                        sx = ex + ddx * (1f - 0.58f * local)
+                        sy = ey + ddy * (1f - 0.58f * local)
+                    }
+                    "بینی غول‌آسا", "عدسی محدب" -> {
+                        sx = targetX + dx * (1f - 0.62f * influence)
+                        sy = targetY + dy * (1f - 0.62f * influence)
+                    }
+                    "گونه بادکنکی" -> {
+                        val cheekOffset = (face?.width() ?: width.toFloat()) * 0.19f
+                        val leftX = cx - cheekOffset
+                        val rightX = cx + cheekOffset
+                        val leftD = sqrt((px - leftX) * (px - leftX) + (py - targetY) * (py - targetY))
+                        val rightD = sqrt((px - rightX) * (px - rightX) + (py - targetY) * (py - targetY))
+                        val cheekInfluence = (1f - min(leftD, rightD) / (radius * 0.52f)).coerceIn(0f, 1f) * amount
+                        val cheekX = if (leftD < rightD) leftX else rightX
+                        sx = cheekX + (px - cheekX) * (1f - 0.58f * cheekInfluence)
+                        sy = targetY + (py - targetY) * (1f - 0.48f * cheekInfluence)
+                    }
+                    "چشم‌ماهی" -> {
+                        val scale = 1f - 0.72f * influence
+                        sx = cx + (px - cx) * scale
+                        sy = cy + (py - cy) * scale
+                    }
+                    "شیشه موج‌دار", "ترکیب ته استکان" -> {
+                        val wave = kotlin.math.sin(py * 0.055f + px * 0.018f) * 13f * amount * influence
+                        sx += wave
+                        sy += kotlin.math.cos(px * 0.045f) * 7f * amount * influence
+                    }
+                    "تصویر دوتایی" -> {
+                        val offset = (width * 0.035f * amount).coerceAtLeast(2f)
+                        val base = sample(px, py)
+                        val ghost = sample(px - offset, py)
+                        val a = android.graphics.Color.alpha(base)
+                        val red = (android.graphics.Color.red(base) * 0.52f + android.graphics.Color.red(ghost) * 0.48f).toInt()
+                        val green = (android.graphics.Color.green(base) * 0.52f + android.graphics.Color.green(ghost) * 0.48f).toInt()
+                        val blue = (android.graphics.Color.blue(base) * 0.52f + android.graphics.Color.blue(ghost) * 0.48f).toInt()
+                        out[y * width + x] = android.graphics.Color.argb(a, red, green, blue)
+                        continue
                     }
                 }
 
-                val ix = min(width - 1, max(0, sx.toInt()))
-                val iy = min(height - 1, max(0, sy.toInt()))
-                out[y * width + x] = src[iy * width + ix]
+                out[y * width + x] = sample(sx, sy)
             }
         }
 
