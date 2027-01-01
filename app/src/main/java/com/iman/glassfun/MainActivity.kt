@@ -98,7 +98,6 @@ private fun GlassFunScreen() {
     val faceDetector = remember(context) { FaceDetectionEngine(context) }
     DisposableEffect(faceDetector) { onDispose { faceDetector.close() } }
     var useFrontCamera by remember { mutableStateOf(false) }
-    var cameraCaptureAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -161,7 +160,7 @@ private fun GlassFunScreen() {
             } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header()
-                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, { useFrontCamera = !useFrontCamera }, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it }, { cameraCaptureAction?.invoke() }, { bitmap -> originalPhoto = bitmap; photo = bitmap })
+                PreviewPanel(photo, cameraGranted, { permissionLauncher.launch(Manifest.permission.CAMERA) }, { photo = null; originalPhoto = null }, useFrontCamera, { useFrontCamera = !useFrontCamera }, liveFaceGeometry != null, liveFaceGeometry, effectItems.indexOf(selectedEffect), intensity, { liveFaceGeometry = it }, { /* capture action is owned by the camera preview */ }, { bitmap -> originalPhoto = bitmap; photo = bitmap })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile(Modifier.weight(1f), "دوربین زنده", "شروع بازی", Color(0xFF8057F5), "📸", { photo = null; originalPhoto = null; if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA) })
                     ActionTile(Modifier.weight(1f), "انتخاب عکس", "از گالری", Pink, "🖼️", { galleryLauncher.launch("image/*") })
@@ -332,6 +331,7 @@ private fun Header() {
 
 @Composable
 private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera: () -> Unit, onBackToCamera: () -> Unit, useFrontCamera: Boolean, onToggleCamera: () -> Unit, liveFaceDetected: Boolean, faceGeometry: FaceGeometry?, effectCode: Int, intensity: Float, onFaceGeometry: (FaceGeometry?) -> Unit, onCapture: () -> Unit, onPhotoCaptured: (Bitmap) -> Unit) {
+    var captureAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("🎬", fontSize = 19.sp)
@@ -347,7 +347,7 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
             if (photo != null) {
                 Image(photo.asImageBitmap(), contentDescription = "عکس انتخاب‌شده", modifier = Modifier.fillMaxSize())
             } else if (cameraGranted) {
-                CameraPreview(Modifier.fillMaxSize(), useFrontCamera, faceGeometry, effectCode, intensity, onFaceGeometry) { action -> cameraCaptureAction = action }
+                CameraPreview(Modifier.fillMaxSize(), useFrontCamera, faceGeometry, effectCode, intensity, onFaceGeometry, onPhotoCaptured) { action -> captureAction = action }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("📷", fontSize = 46.sp)
@@ -387,7 +387,7 @@ private fun PreviewPanel(photo: Bitmap?, cameraGranted: Boolean, onRequestCamera
             }
             if (photo == null && cameraGranted) {
                 Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp), color = Pink, shape = RoundedCornerShape(22.dp), shadowElevation = 5.dp) {
-                    TextButton(onClick = onCapture, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 5.dp)) {
+                    TextButton(onClick = { captureAction?.invoke() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 5.dp)) {
                         Text("📸  عکس‌برداری", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                 }
@@ -443,6 +443,7 @@ private fun CameraPreview(
     effectCode: Int,
     intensity: Float,
     onFaceGeometry: (FaceGeometry?) -> Unit,
+    onPhotoCaptured: (Bitmap) -> Unit,
     onCaptureActionReady: ((() -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
