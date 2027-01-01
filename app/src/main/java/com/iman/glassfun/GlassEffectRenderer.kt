@@ -26,7 +26,7 @@ object GlassEffectRenderer {
         val cx = face?.centerX() ?: width * 0.5f
         val cy = face?.centerY() ?: height * 0.48f
         val radius = face?.let { min(it.width(), it.height()) * 0.58f } ?: (min(width, height) * 0.34f)
-        val amount = intensity.coerceIn(0f, 1f)
+        val amount = intensity.coerceIn(0f, 1f) * 1.5f
         val featureFocus = faceGeometry?.focusPoint(effect)
 
         for (y in 0 until height) {
