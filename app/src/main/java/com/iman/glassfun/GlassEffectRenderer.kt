@@ -83,7 +83,7 @@ object GlassEffectRenderer {
                     "چشم فضایی" -> {
                         val eyeFocus = faceGeometry?.focusPoint(effect)
                         val ex = eyeFocus?.x ?: cx
-                        val ey = eyeFocus?.y ?: (face?.top?.plus((face.height() * 0.36f)) ?: cy)
+                        val ey = eyeFocus?.y ?: face?.let { it.top + it.height() * 0.36f } ?: cy
                         val ddx = px - ex
                         val ddy = py - ey
                         val local = (1f - sqrt(ddx * ddx + ddy * ddy) / (radius * 0.62f)).coerceIn(0f, 1f) * amount
